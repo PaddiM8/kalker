@@ -23,6 +23,10 @@ pub fn parse_float_radix(value: &str, radix: u8) -> Option<KalkFloat> {
             continue;
         }
 
+        if radix < 2 || radix > 36 {
+            return None;
+        }
+
         let digit = c.to_digit(radix as u32)? as f64;
         sum += digit * (radix as f64).powi(i);
         i -= 1;
