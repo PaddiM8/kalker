@@ -86,6 +86,7 @@ Predefined functions
     abs, ceil or ⌈⌉, floor or ⌊⌋, frac, round, trunc
     sqrt or √, cbrt, exp, log, ln, arg, Re, Im
     gamma or Γ
+    zeta
     asinh, acosh, atanh, acoth, acosech, asech
     bitcmp, bitand, bitor, bitxor, bitshift
     comb or nCr, perm or nPr
