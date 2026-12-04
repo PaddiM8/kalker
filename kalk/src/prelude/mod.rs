@@ -5,6 +5,8 @@ use lazy_static::lazy_static;
 use std::collections::HashMap;
 use FuncType::*;
 
+mod zeta;
+
 #[cfg(feature = "rug")]
 pub mod with_rug;
 #[cfg(feature = "rug")]
@@ -86,6 +88,7 @@ lazy_static! {
         m.insert("√", (UnaryFuncInfo(sqrt, Other), ""));
         m.insert("transpose", (UnaryFuncInfo(transpose, Other), ""));
         m.insert("trunc", (UnaryFuncInfo(trunc, Other), ""));
+        m.insert("zeta", (UnaryFuncInfo(zeta, Other), ""));
         m.insert("trace", (UnaryFuncInfo(trace, Other), ""));
         m.insert("det", (UnaryFuncInfo(determinant, Other), ""));
         m.insert("determinant", (UnaryFuncInfo(determinant, Other), ""));
@@ -274,6 +277,8 @@ fn from_angle_unit(
 
 pub mod funcs {
     use std::cmp::Ordering;
+
+    pub use super::zeta::zeta;
 
     #[cfg(not(feature = "rug"))]
     pub use super::regular::funcs::*;
