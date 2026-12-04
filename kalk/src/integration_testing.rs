@@ -60,6 +60,7 @@ mod tests {
     #[test_case("sum")]
     #[test_case("variables")]
     #[test_case("vectors")]
+    #[test_case("zeta")]
     fn test_file(name: &str) {
         assert!(is_true(eval_file(name)));
     }
