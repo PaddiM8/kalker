@@ -78,13 +78,6 @@ There are currently three different libraries related to kalker.
 
 A complete reference can be found on [the website](https://kalker.xyz).
 
-Use `zeta(s)` for the Riemann zeta function, for example `zeta(2)`,
-`zeta(-1)`, or `zeta(0.5+14i)`. The function has a pole at `s = 1`.
-Native builds with `rug` use MPFR for real arguments. Complex arguments
-(and real arguments in non-`rug` builds) use a numerical approximation
-for `Re(s) >= -4` and `|Im(s)| <= 128`; negative even integers are
-handled exactly. The complex approximation does not target arbitrary precision.
-
 # Contributing
 
 ## kalk and cli (Rust)
