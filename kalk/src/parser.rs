@@ -330,15 +330,37 @@ fn parse_comparison(context: &mut Context) -> Result<Expr, KalkError> {
         if let (true, Some((identifier, parameters))) =
             (at_start_of_line, analysis::is_fn_decl(&left))
         {
+            // Temporarily declare the function, so that the body can refer to it
+            // (recursion). Remember any previous declaration, so that it can be
+            // restored if the body fails to parse.
+            let previous_decl = context
+                .symbol_table
+                .get_mut()
+                .get_fn(&identifier.full_name)
+                .cloned();
             context.symbol_table.get_mut().set(Stmt::FnDecl(
                 identifier.clone(),
                 parameters.clone(),
                 Box::new(Expr::Literal(crate::float!(1f64))),
             ));
             let right = if match_token(context, TokenKind::OpenBrace) {
-                parse_piecewise(context)?
+                parse_piecewise(context)
             } else {
-                parse_expr(context)?
+                parse_expr(context)
+            };
+            let right = match right {
+                Ok(right) => right,
+                Err(err) => {
+                    let symbol_table = context.symbol_table.get_mut();
+                    match previous_decl {
+                        Some(previous_decl) => symbol_table.set(previous_decl),
+                        None => {
+                            symbol_table.get_and_remove_fn(&identifier.full_name);
+                        }
+                    }
+
+                    return Err(err);
+                }
             };
             let fn_decl = Stmt::FnDecl(identifier, parameters, Box::new(right));
 
@@ -1106,6 +1128,16 @@ mod tests {
                 binary(f64_to_float_literal(1f64), Plus, param_var("f", "x"))
             )
         );
+    }
+
+    #[test]
+    #[wasm_bindgen_test]
+    fn test_incomplete_fn_decl_does_not_declare_fn() {
+        let mut context = Context::new();
+
+        // f(x) =
+        assert!(super::parse(&mut context, "f(x) =").is_err());
+        assert!(!context.symbol_table.get_mut().contains_fn("f"));
     }
 
     #[test]
