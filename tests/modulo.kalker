@@ -1,0 +1,13 @@
+x = 7
+
+5 mod 3 = 2 and
+2 * 5 mod 3 = 1 and
+6 / 4 mod 3 = 1.5 and
+5 mod 3 mod 2 = 0 and
+2x mod 3 = 2 and
+2^3 mod 5 = 3 and
+-5 mod 3 = -2 and
+10 - 5 % 3 = 8 and
+2 * 7 mod -3 = 2 and
+2 * 5% * 3 = 0.3 and
+100 + 5% = 105
