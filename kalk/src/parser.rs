@@ -500,10 +500,28 @@ fn parse_unary(context: &mut Context) -> Result<Expr, KalkError> {
     }
 
     let expr = parse_indexer(context)?;
-    if match_token(context, TokenKind::Percent) {
+    if match_token(context, TokenKind::Percent) && !is_modulo(context) {
         Ok(Expr::Unary(advance(context).kind, Box::new(expr)))
     } else {
         Ok(expr)
+    }
+}
+
+/// Whether the percent token is a modulo operator, eg. 5 % 3, and not a percentage, eg. 5%
+fn is_modulo(context: &mut Context) -> bool {
+    if peek(context).value == "mod" {
+        return true;
+    }
+
+    let next = peek_next(context).clone();
+    match next.kind {
+        TokenKind::Identifier => !context.symbol_table.get_mut().contains_unit(&next.value),
+        TokenKind::Literal
+        | TokenKind::OpenParenthesis
+        | TokenKind::OpenCeil
+        | TokenKind::OpenFloor
+        | TokenKind::OpenBracket => true,
+        _ => false,
     }
 }
 
@@ -1042,6 +1060,29 @@ mod tests {
                 Plus,
                 unary(Percent, f64_to_float_literal(5f64))
             ))
+        );
+    }
+
+    #[test]
+    #[wasm_bindgen_test]
+    fn test_modulo_after_operator() {
+        // 2 * 5 % 3
+        let tokens = vec![
+            token(Literal, "2"),
+            token(Star, ""),
+            token(Literal, "5"),
+            token(Percent, ""),
+            token(Literal, "3"),
+            token(Eof, ""),
+        ];
+
+        assert_eq!(
+            parse(tokens).unwrap(),
+            Stmt::Expr(binary(
+                binary(f64_to_float_literal(2f64), Star, f64_to_float_literal(5f64)),
+                Percent,
+                f64_to_float_literal(3f64)
+            )),
         );
     }
 

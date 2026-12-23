@@ -54,6 +54,7 @@ mod tests {
     #[test_case("integration")]
     #[test_case("matrices/operations")]
     #[test_case("matrices/transpose")]
+    #[test_case("modulo")]
     #[test_case("radix")]
     #[test_case("recursion")]
     #[test_case("redefining")]
