@@ -131,9 +131,8 @@ fn equivalent_fraction(value: f64) -> Option<EstimationResult> {
     let abs_value_str = value.to_string();
 
     // https://goodcalculators.com/repeating-decimal-to-fraction-conversion-calculator/
-    let (mut numer, mut denom) = if let Some(repeatend_str) = find_repeatend(&abs_value_str) {
-        let dot_pos = abs_value_str.find('.')?;
-        let repeatend_pos = abs_value_str[dot_pos..].find(&repeatend_str)? + dot_pos;
+    let repeatend = find_repeatend(&abs_value_str);
+    let (mut numer, mut denom) = if let Some((repeatend_pos, repeatend_str)) = repeatend {
         let non_repeating_str = &abs_value_str[..repeatend_pos].trim_end_matches('.');
 
         // non-repeating
@@ -151,10 +150,17 @@ fn equivalent_fraction(value: f64) -> Option<EstimationResult> {
             Err(_) => return None,
         };
 
+        // The calculations below are only exact up to about 15 digits, and with
+        // this many decimals it wouldn't be a simple fraction anyway.
+        if non_repeating_dec_count + repeatend_str.len() > 15 {
+            return None;
+        }
+
         let factor = 10i64.pow(non_repeating_dec_count as u32) as f64;
         let nines = (10i64.pow(repeatend_str.len() as u32) - 1) as f64;
 
-        let a_numer = a * factor * nines;
+        // This should be an integer, but eg. 0.29 * 100 = 28.999999999999996
+        let a_numer = (a * factor).round() * nines;
         let b_numer = b as f64;
         let ab_denom = nines * factor;
         let integer_part_as_numer = non_repeating.trunc() * ab_denom;
@@ -210,18 +216,22 @@ fn equivalent_fraction(value: f64) -> Option<EstimationResult> {
     }
 }
 
-fn find_repeatend(input: &str) -> Option<String> {
+/// Finds the digits that are repeated in the decimals of a number, and the
+/// position where the repetition starts, eg. 0.38333333333 => (4, "3")
+fn find_repeatend(input: &str) -> Option<(usize, String)> {
     if input.len() < 10 {
         return None;
     }
 
+    let decimals_pos = input.find('.')? + 1;
     for len in 1..=9 {
         for offset in 1..=len {
-            let chars: Vec<char> = input[..input.len() - offset].chars().rev().collect();
+            let decimals = input.get(decimals_pos..input.len() - offset)?;
+            let chars: Vec<char> = decimals.chars().rev().collect();
             let mut chunks = chars.chunks(len);
             let mut repeats = 1;
             let mut prev: &[char] = chunks.next()?;
-            for chunk in chunks {
+            for (i, chunk) in chunks.enumerate() {
                 if chunk == prev {
                     repeats += 1;
                 } else {
@@ -234,7 +244,15 @@ fn find_repeatend(input: &str) -> Option<String> {
                     _ => 2,
                 };
                 if repeats >= required_repeats && !prev.iter().all(|x| x == &'0') {
-                    return Some(prev.iter().rev().cloned().collect::<String>());
+                    let repeatend = prev.iter().rev().cloned().collect::<String>();
+
+                    // `chunks` doesn't include the first chunk, hence + 2
+                    let mut start = decimals.len() - (i + 2) * len;
+                    while decimals[..start].ends_with(&repeatend) {
+                        start -= len;
+                    }
+
+                    return Some((decimals_pos + start, repeatend));
                 }
             }
         }
@@ -432,11 +450,45 @@ mod tests {
         assert_eq!(equivalent_fraction(7f64 / 3f64).unwrap().value, "2 + 1/3");
         assert_eq!(equivalent_fraction(-1f64 / 12f64).unwrap().value, "-1/12");
         assert_eq!(equivalent_fraction(-16f64 / -7f64).unwrap().value, "2 + 2/7");
+        assert_eq!(equivalent_fraction(23f64 / 60f64).unwrap().value, "23/60");
+        assert_eq!(equivalent_fraction(37f64 / 60f64).unwrap().value, "37/60");
+        assert_eq!(equivalent_fraction(29f64 / 48f64).unwrap().value, "29/48");
+        assert_eq!(equivalent_fraction(7f64 / 12f64).unwrap().value, "7/12");
+        assert_eq!(equivalent_fraction(25f64 / 6f64).unwrap().value, "4 + 1/6");
+        assert_eq!(equivalent_fraction(29f64 / 7f64).unwrap().value, "4 + 1/7");
+        assert_eq!(
+            equivalent_fraction(55555.25f64).unwrap().value,
+            "55555 + 1/4"
+        );
         assert!(equivalent_fraction(0.123f64).is_none());
         assert!(equivalent_fraction(1f64).is_none());
         assert!(equivalent_fraction(0.01f64).is_none());
         assert!(equivalent_fraction(-0.9999999f64).is_none());
         assert!(equivalent_fraction(0.9999999f64).is_none());
         assert!(equivalent_fraction(1.9999999f64).is_none());
+        assert!(equivalent_fraction(37f64 / 120f64).is_none());
+        assert!(equivalent_fraction(53f64 / 180f64).is_none());
+        assert!(equivalent_fraction(1.24567890133333e-10f64).is_none());
+    }
+
+    #[test]
+    fn test_find_repeatend() {
+        let in_out = vec![
+            ("0.3333333333", Some((2, "3"))),
+            ("0.3833333333333333", Some((4, "3"))),
+            ("0.5833333333333334", Some((4, "3"))),
+            ("4.142857142857143", Some((4, "285714"))),
+            ("33.41666666666667", Some((5, "6"))),
+            ("55555.25", None),
+            ("0.123456789", None),
+        ];
+
+        for (input, output) in in_out {
+            let result = find_repeatend(input);
+            assert_eq!(
+                output,
+                result.as_ref().map(|(pos, digits)| (*pos, digits.as_str()))
+            );
+        }
     }
 }
