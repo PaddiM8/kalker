@@ -87,7 +87,9 @@ fn default_action(context: &Context) {
     }
 
     if let Ok(input_file_path) = context.string_flag("input-file") {
-        load_input_file(&input_file_path, precision, &mut parser_context);
+        if !load_input_file(&input_file_path, precision, &mut parser_context) {
+            std::process::exit(1);
+        }
     }
 
     if context.args.is_empty() {
@@ -126,18 +128,28 @@ pub(crate) fn get_input_file_by_name(name: &str) -> Option<String> {
     }
 }
 
-pub fn load_input_file(file_name: &str, precision: u32, parser_context: &mut parser::Context) {
+pub fn load_input_file(
+    file_name: &str,
+    precision: u32,
+    parser_context: &mut parser::Context,
+) -> bool {
     let mut file_content = String::new();
-    File::open(file_name)
-        .expect("Couldn't find file.")
-        .read_to_string(&mut file_content)
-        .expect("Failed to read input file.");
+    if let Err(error) =
+        File::open(file_name).and_then(|mut file| file.read_to_string(&mut file_content))
+    {
+        output::print_err(&format!(
+            "Could not read input file '{}': {}",
+            file_name, error
+        ));
+        return false;
+    }
 
     // Parse the input file content, resulting in the symbol table being filled out.
     // Output is not needed here.
     if let Err(error) = parser::eval(parser_context, &file_content, precision) {
         eprintln!("{}", error);
     }
+    true
 }
 
 fn get_env_angle_unit() -> String {
